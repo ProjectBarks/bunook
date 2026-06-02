@@ -1,201 +1,272 @@
-import {
-  Activity,
-  Box,
-  Braces,
-  CheckCircle2,
-  Copy,
-  Cpu,
-  GitBranch,
-  GitPullRequestArrow,
-  Layers3,
-  Radar,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Terminal,
-  Webhook,
-  Zap
-} from "lucide-react";
-import { StrictMode } from "react";
+import { Check, Copy, GitBranch, Star } from "lucide-react";
+import React, { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import { createHighlighterCore, type HighlighterCore } from "shiki/core";
+import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 
+import docsRaw from "./docs.md?raw";
 import "./styles.css";
 
-const capabilities = [
+const GITHUB_URL = "https://github.com/ProjectBarks/bunook";
+const NPM_URL = "https://www.npmjs.com/package/bunook";
+const COMMAND = "npm install bunook";
+const AGENT_PROMPT =
+  "npm install bunook, then read the docs at https://brandonbarker.me/bunook/ before using runtime hooks.";
+const highlighter = createHighlighterCore({
+  engine: createJavaScriptRegexEngine(),
+  themes: [import("shiki/dist/themes/github-light.mjs"), import("shiki/dist/themes/github-dark.mjs")],
+  langs: [
+    import("shiki/dist/langs/bash.mjs"),
+    import("shiki/dist/langs/shell.mjs"),
+    import("shiki/dist/langs/ts.mjs"),
+    import("shiki/dist/langs/typescript.mjs")
+  ]
+});
+
+interface CodeBlockProps {
+  children: string;
+  className?: string;
+}
+
+interface Feature {
+  label: string;
+  detail: string;
+}
+
+const features: Feature[] = [
   {
-    icon: Radar,
-    title: "Runtime capture",
-    text: "Attach to active bundle runtimes, register their module maps, and keep the registry observable."
+    label: "No source changes",
+    detail: "works outside app code"
   },
   {
-    icon: Search,
-    title: "Export search",
-    text: "Filter loaded exports by props, predicates, display names, stores, and source fingerprints."
+    label: "Webpack runtimes",
+    detail: "supports generated fixtures"
   },
   {
-    icon: Zap,
-    title: "Lazy waits",
-    text: "Resolve when future factories or exports appear, with cancellation and timeout behavior."
-  },
-  {
-    icon: Layers3,
-    title: "Chunk loading",
-    text: "Ask the runtime to load known entry points and watch the graph expand as chunks register."
-  },
-  {
-    icon: Activity,
-    title: "Diagnostics",
-    text: "Track events, misses, rejected modules, and runtime state without mutating application code."
-  },
-  {
-    icon: ShieldCheck,
-    title: "Safety rails",
-    text: "Keep hooks disposable, typed, and covered by contract tests across mocked and generated fixtures."
+    label: "Module utilities",
+    detail: "no module ids required"
   }
 ];
 
-const apis = [
-  ["captureRuntime", "Register a runtime and observe factories as they appear."],
-  ["findExport", "Return the first loaded export that satisfies a filter."],
-  ["findAllExports", "Collect every loaded export matching a query."],
-  ["waitForExport", "Subscribe to lazy modules and resolve when a match lands."],
-  ["loadChunk", "Trigger runtime chunk loading by entry point or runtime adapter."],
-  ["createTestRuntime", "Build deterministic runtimes for tests without a browser."]
-];
+const CodeBlock = ({ children, className }: CodeBlockProps) => {
+  const language = className?.replace("language-", "") ?? "bash";
+  const code = children.trim();
+  const [html, setHtml] = useState("");
 
-const stats = [
-  ["207", "contract tests"],
-  ["16", "test files"],
-  ["4/5", "webpack fixtures"],
-  ["0", "runtime globals required"]
-];
+  useEffect(() => {
+    let alive = true;
+    highlighter
+      .then((instance: HighlighterCore) =>
+        instance.codeToHtml(code, {
+          lang: language,
+          themes: {
+            light: "github-light",
+            dark: "github-dark"
+          }
+        })
+      )
+      .then((result) => {
+        if (alive) setHtml(result);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [code, language]);
 
-function App() {
   return (
-    <main>
-      <div className="mesh" aria-hidden="true" />
-      <header className="nav">
-        <a className="brand" href="#top" aria-label="Bunook home">
-          <span className="mark">
-            <Webhook size={18} strokeWidth={2.4} />
-          </span>
-          <span>bunook</span>
-        </a>
-        <nav aria-label="Primary navigation">
-          <a href="#install">install</a>
-          <a href="#api">api</a>
-          <a href="#proof">proof</a>
-          <a className="icon-link" href="https://github.com/ProjectBarks/bunook" aria-label="GitHub repository">
-            <GitBranch size={18} />
-          </a>
-        </nav>
-      </header>
+    <div className="code-block group">
+      <CopyButton text={code} label="Copy code" />
+      {html ? (
+        <div dangerouslySetInnerHTML={{ __html: html }} />
+      ) : (
+        <pre>
+          <code>{code}</code>
+        </pre>
+      )}
+    </div>
+  );
+};
 
-      <section className="hero" id="top">
-        <div className="eyebrow">
-          <Terminal size={15} />
-          runtime bundle intrusion kit
-        </div>
-        <h1>bunook is a toolkit to hack runtime bundles</h1>
-        <p className="lead">
-          Find the active webpack runtime, observe module factories, raid loaded exports, and wait for lazy chunks from TypeScript without hardcoding an app.
-        </p>
+const CopyButton = ({ text, label }: { text: string; label: string }) => {
+  const [copied, setCopied] = useState(false);
+  const Icon = copied ? Check : Copy;
 
-        <div className="command-row" id="install">
-          <code>npm install bunook</code>
-          <button type="button" aria-label="Copy install command">
-            <Copy size={16} />
-          </button>
-        </div>
+  const handleCopy = () => {
+    navigator.clipboard.writeText(text).catch(() => {});
+    setCopied(true);
+    window.setTimeout(() => setCopied(false), 1800);
+  };
 
-        <div className="signal-line">
-          <span><CheckCircle2 size={15} /> ESM package</span>
-          <span><CheckCircle2 size={15} /> typed exports</span>
-          <span><CheckCircle2 size={15} /> GitHub Pages docs</span>
-        </div>
-      </section>
+  return (
+    <button className="copy-button" type="button" onClick={handleCopy} aria-label={label}>
+      <Icon aria-hidden="true" size={14} />
+    </button>
+  );
+};
 
-      <section className="terminal-window" aria-label="Example flow">
-        <div className="terminal-top">
-          <span />
-          <span />
-          <span />
-          <strong>bundle session</strong>
+const ProjectInfo = () => {
+  return (
+    <section className="project-info">
+      <div className="project-title">
+        <div className="project-icon" aria-hidden="true">
+          b
         </div>
-        <div className="terminal-body">
-          <p><span className="prompt">$</span> hook active runtime</p>
-          <p><span className="muted">capture</span> module map registered before execution</p>
-          <p><span className="prompt">$</span> raid exports by shape</p>
-          <p><span className="muted">match</span> store, component, and helper exports surfaced</p>
-          <p><span className="prompt">$</span> wait for lazy chunk</p>
-          <p><span className="muted">resolve</span> async module observed and typed</p>
-        </div>
-      </section>
+        <h1>bunook</h1>
+      </div>
+      <p className="intro">
+        bunook is a toolkit to <strong>hack runtime bundles</strong>
+      </p>
+      <p className="summary">
+        by default, you cannot access generated bundle internals. bunook hooks the runtime,
+        tracks module factories, and lets you search exports without relying on source code.
+      </p>
+      <div className="features" aria-label="features">
+        {features.map((feature, index) => (
+          <React.Fragment key={feature.label}>
+            {index > 0 && <div className="divider" />}
+            <div className="feature-row">
+              <span>{feature.label}</span>
+              <span>{feature.detail}</span>
+            </div>
+          </React.Fragment>
+        ))}
+      </div>
+    </section>
+  );
+};
 
-      <section className="section" id="capabilities">
-        <div className="section-heading">
-          <Braces size={18} />
-          <h2>Built for bundle spelunking</h2>
-        </div>
-        <div className="cap-grid">
-          {capabilities.map((item) => {
-            const Icon = item.icon;
+const CommandDisplay = () => {
+  const [activeTab, setActiveTab] = useState<"command" | "agent">("command");
+  const command = activeTab === "command" ? COMMAND : AGENT_PROMPT;
+
+  return (
+    <section className="command-display">
+      <div className="tabs" role="tablist" aria-label="install modes">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "command"}
+          className={activeTab === "command" ? "active" : ""}
+          onClick={() => setActiveTab("command")}
+        >
+          Command line
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === "agent"}
+          className={activeTab === "agent" ? "active" : ""}
+          onClick={() => setActiveTab("agent")}
+        >
+          Agent prompt
+        </button>
+      </div>
+      <div className="command-box">
+        <code>{command}</code>
+        <CopyButton text={command} label="Copy command" />
+      </div>
+    </section>
+  );
+};
+
+const ActionButtons = () => {
+  return (
+    <div className="actions">
+      <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="github-pill">
+        <span>
+          <Star aria-hidden="true" size={14} />
+          GitHub
+        </span>
+        <span className="pill-count">repo</span>
+      </a>
+    </div>
+  );
+};
+
+const MarkdownDocs = () => {
+  return (
+    <article className="docs">
+      <div className="docs-title">docs</div>
+      <div className="hairline" />
+      <ReactMarkdown
+        remarkPlugins={[remarkGfm]}
+        components={{
+          h2: ({ children, node, ...props }) => {
+            const text =
+              node?.children?.[0] && "value" in node.children[0] ? node.children[0].value : "";
+            const id = String(text)
+              .toLowerCase()
+              .replace(/\s+/g, "-")
+              .replace(/[^\w-]/g, "");
             return (
-              <article className="cap-card" key={item.title}>
-                <Icon size={20} />
-                <h3>{item.title}</h3>
-                <p>{item.text}</p>
-              </article>
+              <h2 id={id} {...props}>
+                {children}
+              </h2>
             );
-          })}
-        </div>
-      </section>
+          },
+          h3: ({ children, ...props }) => <h3 {...props}>{children}</h3>,
+          p: ({ children }) => <p>{children}</p>,
+          ul: ({ children }) => <ul>{children}</ul>,
+          li: ({ children }) => (
+            <li>
+              <span aria-hidden="true">-</span>
+              <div>{children}</div>
+            </li>
+          ),
+          blockquote: ({ children }) => <blockquote>{children}</blockquote>,
+          strong: ({ children }) => <strong>{children}</strong>,
+          em: ({ children }) => <em>{children}</em>,
+          code: ({ children, className, node, ...props }) => {
+            if (!className) {
+              return (
+                <code className="inline-code" {...props}>
+                  {children}
+                </code>
+              );
+            }
+            const codeText =
+              node?.children?.[0] && "value" in node.children[0] ? node.children[0].value : "";
+            return <CodeBlock className={className}>{codeText}</CodeBlock>;
+          },
+          pre: ({ children }) => <>{children}</>,
+          a: ({ href, children }) => (
+            <a href={href} target={href?.startsWith("http") ? "_blank" : undefined}>
+              {children}
+            </a>
+          )
+        }}
+      >
+        {docsRaw}
+      </ReactMarkdown>
+    </article>
+  );
+};
 
-      <section className="section split" id="api">
-        <div>
-          <div className="section-heading">
-            <Box size={18} />
-            <h2>Small API, sharp hooks</h2>
-          </div>
-          <p>
-            Bunook keeps the public surface narrow: capture, search, wait, load, and test. Each function is typed around runtime adapters instead of product-specific assumptions.
-          </p>
+const App = () => {
+  return (
+    <div className="site">
+      <main>
+        <div className="hero-stack">
+          <ProjectInfo />
+          <CommandDisplay />
+          <ActionButtons />
         </div>
-        <div className="api-list">
-          {apis.map(([name, text]) => (
-            <div className="api-row" key={name}>
-              <code>{name}</code>
-              <span>{text}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      <section className="section proof" id="proof">
-        <div className="section-heading">
-          <Cpu size={18} />
-          <h2>Test-backed by real generated fixtures</h2>
-        </div>
-        <div className="stats">
-          {stats.map(([value, label]) => (
-            <div className="stat" key={label}>
-              <strong>{value}</strong>
-              <span>{label}</span>
-            </div>
-          ))}
-        </div>
-      </section>
-
+        <MarkdownDocs />
+      </main>
       <footer>
-        <span><Sparkles size={15} /> bundle hooks for hostile module graphs</span>
-        <a href="https://github.com/ProjectBarks/bunook">
-          <GitPullRequestArrow size={16} />
+        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+          <GitBranch aria-hidden="true" size={14} />
           GitHub
         </a>
+        <a href={NPM_URL} target="_blank" rel="noopener noreferrer">
+          npm
+        </a>
       </footer>
-    </main>
+    </div>
   );
-}
+};
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

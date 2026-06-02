@@ -8,6 +8,11 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const pagesWorkflow = readFileSync(`${root}/.github/workflows/pages.yml`, "utf8");
 const siteHtml = readFileSync(`${root}/site/index.html`, "utf8");
 const siteViteConfig = readFileSync(`${root}/site/vite.config.ts`, "utf8");
+const siteMain = readFileSync(`${root}/site/src/main.tsx`, "utf8");
+const siteStyles = readFileSync(`${root}/site/src/styles.css`, "utf8");
+const siteDocs = readFileSync(`${root}/site/src/docs.md`, "utf8");
+const repoNotice = readFileSync(`${root}/THIRD_PARTY_NOTICES.md`, "utf8");
+const siteNotice = readFileSync(`${root}/site/public/THIRD_PARTY_NOTICES.txt`, "utf8");
 
 describe("docs site contract", () => {
   it("brands the site as Bunook and describes bundle hacking", () => {
@@ -29,5 +34,38 @@ describe("docs site contract", () => {
     expect(pagesWorkflow).toContain("actions/upload-pages-artifact");
     expect(pagesWorkflow).toContain("actions/deploy-pages");
     expect(pagesWorkflow).toContain("pnpm site:build");
+  });
+
+  it("uses the narrow markdown-driven docs structure", () => {
+    expect(siteMain).toContain("ReactMarkdown");
+    expect(siteMain).toContain("ProjectInfo");
+    expect(siteMain).toContain("CommandDisplay");
+    expect(siteMain).toContain("ActionButtons");
+    expect(siteMain).toContain("docsRaw");
+    expect(siteStyles).toContain("--spacing-page: 28.1875rem");
+    expect(siteStyles).toContain("--font-mono-value");
+  });
+
+  it("keeps public docs in the approved section order", () => {
+    expect(siteDocs).toContain("## warning");
+    expect(siteDocs).toContain("## install");
+    expect(siteDocs).toContain("## motivation");
+    expect(siteDocs).toContain("## usage");
+    expect(siteDocs).toContain("## api");
+    expect(siteDocs).not.toContain("## testing");
+    expect(siteDocs).not.toContain("## misc");
+  });
+
+  it("matches the terse lowercase writing style", () => {
+    expect(siteMain).toContain("bunook is a toolkit to");
+    expect(siteMain).toContain("hack runtime bundles");
+    expect(siteDocs).toContain("by default, you cannot access generated bundle internals.");
+    expect(siteDocs).toContain("this is not a stable platform api.");
+  });
+
+  it("keeps website adaptation attribution outside the public docs sections", () => {
+    expect(repoNotice).toContain("MIT-licensed bippy website");
+    expect(siteNotice).toContain("Copyright 2024 Aiden Bai");
+    expect(siteDocs).not.toContain("MIT-licensed bippy website");
   });
 });
