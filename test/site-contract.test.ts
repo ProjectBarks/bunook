@@ -13,6 +13,7 @@ const siteStyles = readFileSync(`${root}/site/src/styles.css`, "utf8");
 const siteDocs = readFileSync(`${root}/site/src/docs.md`, "utf8");
 const repoNotice = readFileSync(`${root}/THIRD_PARTY_NOTICES.md`, "utf8");
 const siteNotice = readFileSync(`${root}/site/public/THIRD_PARTY_NOTICES.txt`, "utf8");
+const readme = readFileSync(`${root}/README.md`, "utf8");
 
 describe("docs site contract", () => {
   it("brands the site as Bunook and describes bundle hacking", () => {
@@ -49,9 +50,9 @@ describe("docs site contract", () => {
   it("keeps public docs in the approved section order", () => {
     expect(siteDocs).toContain("## warning");
     expect(siteDocs).toContain("## install");
-    expect(siteDocs).toContain("## motivation");
-    expect(siteDocs).toContain("## usage");
-    expect(siteDocs).toContain("## api");
+    expect(siteDocs).toContain("## how it works & motivation");
+    expect(siteDocs).toContain("## how to use");
+    expect(siteDocs).toContain("## api reference");
     expect(siteDocs).not.toContain("## testing");
     expect(siteDocs).not.toContain("## misc");
   });
@@ -61,6 +62,31 @@ describe("docs site contract", () => {
     expect(siteMain).toContain("hack runtime bundles");
     expect(siteDocs).toContain("by default, you cannot access generated bundle internals.");
     expect(siteDocs).toContain("this is not a stable platform api.");
+  });
+
+  it("documents practical usage examples for each major API family", () => {
+    for (const text of [
+      "import { installCapture } from \"bunook\";",
+      "captureFromChunkArray",
+      "filters.byProps",
+      "findBulk",
+      "waitFor",
+      "loadChunkEntry",
+      "loadSourceDerivedChunkEntry",
+      "lazyProxy",
+      "createSyntheticRuntime"
+    ]) {
+      expect(siteDocs).toContain(text);
+      expect(readme).toContain(text);
+    }
+  });
+
+  it("keeps the README structured like the public docs", () => {
+    expect(readme).toContain("> [!WARNING]");
+    expect(readme).toContain("bunook is a toolkit to **hack runtime bundles**");
+    expect(readme).toContain("## how it works & motivation");
+    expect(readme).toContain("## how to use");
+    expect(readme).toContain("## api reference");
   });
 
   it("keeps website adaptation attribution outside the public docs sections", () => {

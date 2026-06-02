@@ -6,6 +6,7 @@ export default defineConfig({
   plugins: [react()],
   root: "site",
   build: {
+    chunkSizeWarningLimit: 650,
     outDir: "../dist-site",
     emptyOutDir: true
   }

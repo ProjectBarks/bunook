@@ -1,11 +1,52 @@
 import { describe, expect, it } from "vitest";
 
 import packageJson from "../package.json" with { type: "json" };
-import { packageName } from "../src/index.js";
+import {
+  createRuntimeRegistry,
+  createSyntheticRuntime,
+  filters,
+  find,
+  findAll,
+  findBulk,
+  findFactory,
+  findFactoryId,
+  installCapture,
+  lazyComponent,
+  lazyProxy,
+  loadChunkEntry,
+  loadChunks,
+  loadSourceDerivedChunkEntry,
+  mapCssClasses,
+  observeRuntimeFactories,
+  packageName,
+  searchFactories,
+  waitFor
+} from "../src/index.js";
 
 describe("package", () => {
   it("exposes the Bunook package marker", () => {
     expect(packageName).toBe("bunook");
+  });
+
+  it("exports the documented public API from the package root", () => {
+    expect(typeof installCapture).toBe("function");
+    expect(typeof createRuntimeRegistry).toBe("function");
+    expect(typeof createSyntheticRuntime).toBe("function");
+    expect(typeof observeRuntimeFactories).toBe("function");
+    expect(typeof searchFactories).toBe("function");
+    expect(typeof findFactoryId).toBe("function");
+    expect(typeof findFactory).toBe("function");
+    expect(typeof filters.byProps).toBe("function");
+    expect(typeof mapCssClasses).toBe("function");
+    expect(typeof find).toBe("function");
+    expect(typeof findAll).toBe("function");
+    expect(typeof findBulk).toBe("function");
+    expect(typeof waitFor).toBe("function");
+    expect(typeof loadChunks).toBe("function");
+    expect(typeof loadChunkEntry).toBe("function");
+    expect(typeof loadSourceDerivedChunkEntry).toBe("function");
+    expect(typeof lazyProxy).toBe("function");
+    expect(typeof lazyComponent).toBe("function");
   });
 
   it("is configured as a public npm library", () => {

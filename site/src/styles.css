@@ -533,6 +533,13 @@ h1 {
   background: transparent !important;
 }
 
+@media (prefers-color-scheme: dark) {
+  .code-block .shiki,
+  .code-block .shiki span {
+    color: var(--shiki-dark) !important;
+  }
+}
+
 footer {
   display: flex;
   width: 100%;

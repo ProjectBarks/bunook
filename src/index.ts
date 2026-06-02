@@ -1,4 +1,11 @@
 export const packageName = "bunook";
 export * from "./capture.js";
 export * from "./chunk-loading.js";
+export * from "./factory-search.js";
+export * from "./filters.js";
 export * from "./lazy.js";
+export * from "./observation.js";
+export * from "./runtime-registry.js";
+export * from "./search.js";
+export * from "./test-runtime.js";
+export * from "./wait-for.js";
