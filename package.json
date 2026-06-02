@@ -1,0 +1,20 @@
+{
+  "name": "bunook",
+  "version": "0.0.0",
+  "private": true,
+  "description": "TypeScript toolkit for runtime bundle discovery and hook orchestration.",
+  "type": "module",
+  "scripts": {
+    "build:fixtures": "node test/fixtures/build-fixtures.cjs",
+    "check": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.29",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.0",
+    "webpack": "^5.107.2",
+    "webpack-cli": "^6.0.1",
+    "webpack4": "npm:webpack@^4.47.0"
+  }
+}
