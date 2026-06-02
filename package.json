@@ -1,17 +1,61 @@
 {
   "name": "bunook",
-  "version": "0.0.0",
-  "private": true,
-  "description": "TypeScript toolkit for runtime bundle discovery and hook orchestration.",
+  "version": "0.1.0",
+  "private": false,
+  "description": "TypeScript toolkit for hacking runtime bundles and orchestrating module hooks.",
   "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ProjectBarks/bunook.git"
+  },
+  "homepage": "https://projectbarks.github.io/bunook/",
+  "bugs": {
+    "url": "https://github.com/ProjectBarks/bunook/issues"
+  },
+  "keywords": [
+    "webpack",
+    "runtime",
+    "bundle",
+    "module",
+    "hooks",
+    "typescript",
+    "chunk",
+    "discovery"
+  ],
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "build:fixtures": "node test/fixtures/build-fixtures.cjs",
     "check": "tsc --noEmit",
+    "prepublishOnly": "pnpm check && pnpm test && pnpm build",
+    "site:build": "vite build --config site/vite.config.ts",
+    "site:dev": "vite --config site/vite.config.ts",
+    "site:preview": "vite preview --config site/vite.config.ts",
     "test": "vitest run"
   },
   "devDependencies": {
     "@types/node": "^22.15.29",
+    "@types/react": "^19.2.16",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^6.0.2",
+    "lucide-react": "^1.17.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
     "typescript": "^5.8.3",
+    "vite": "^8.0.16",
     "vitest": "^3.2.0",
     "webpack": "^5.107.2",
     "webpack-cli": "^6.0.1",
