@@ -14,7 +14,7 @@ npm install bunook
 
 The public docs site is deployed with GitHub Pages:
 
-https://projectbarks.github.io/bunook/
+https://brandonbarker.me/bunook/
 
 ## Repository Layout
 

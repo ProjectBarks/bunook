@@ -30,7 +30,7 @@ describe("package", () => {
       type: "git",
       url: "git+https://github.com/ProjectBarks/bunook.git"
     });
-    expect(packageJson.homepage).toBe("https://projectbarks.github.io/bunook/");
+    expect(packageJson.homepage).toBe("https://brandonbarker.me/bunook/");
     expect(packageJson.bugs).toEqual({
       url: "https://github.com/ProjectBarks/bunook/issues"
     });
