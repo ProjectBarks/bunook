@@ -90,6 +90,8 @@ export function lazyComponent<Props, Result>(
   };
 }
 
+export const lazyFunction = lazyComponent;
+
 function resolveLazy<T>(state: LazyState<T>): T {
   if (state.resolved) {
     return state.cached as T;

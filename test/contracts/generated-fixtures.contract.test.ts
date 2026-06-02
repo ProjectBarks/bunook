@@ -13,7 +13,7 @@ import { observeRuntimeFactories } from "../../src/observation.js";
 import { createRuntimeRegistry, type RuntimeHandle } from "../../src/runtime-registry.js";
 import { find, findBulk } from "../../src/search.js";
 import { filters, mapCssClasses } from "../../src/filters.js";
-import { waitFor } from "../../src/wait-for.js";
+import { waitFor, waitForWithMeta } from "../../src/wait-for.js";
 import { searchFactories } from "../../src/factory-search.js";
 import { lazyProxy } from "../../src/lazy.js";
 
@@ -78,7 +78,7 @@ describe("generated bundle fixture contract", () => {
   test("waits for a delayed module in a generated bundle", async () => {
     const { bundle, controller, handle } = loadGeneratedFixture();
     observeRuntimeFactories(handle);
-    const promise = waitFor(handle, "delayedReady");
+    const promise = waitForWithMeta(handle, "delayedReady");
 
     await bundle.loadDynamic();
 
@@ -154,7 +154,7 @@ describe("generated bundle fixture contract", () => {
     });
 
     return bundle.loadWebpack4Dynamic()
-      .then(() => waitFor(handle, "webpack4DelayedReady"))
+      .then(() => waitForWithMeta(handle, "webpack4DelayedReady"))
       .then(match => {
         expect(match).toMatchObject({
           moduleId: webpack4DynamicModuleId,

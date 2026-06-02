@@ -61,23 +61,58 @@ describe("docs site contract", () => {
     expect(siteMain).toContain("bunook is a toolkit to");
     expect(siteMain).toContain("hack runtime bundles");
     expect(siteDocs).toContain("by default, you cannot access generated bundle internals.");
-    expect(siteDocs).toContain("this is not a stable platform api.");
+    expect(siteDocs).toContain("bunook gives you a stable, tested interface");
   });
 
   it("documents practical usage examples for each major API family", () => {
     for (const text of [
-      "import { installCapture } from \"bunook\";",
+      "import { createBunook, Filters } from \"bunook\";",
+      "waitForRuntime",
+      "findOrThrow",
+      "findWithMeta",
+      "waitForWithMeta",
       "captureFromChunkArray",
-      "filters.byProps",
+      "Filters.props",
+      "Filters.reactComponentSource",
       "findBulk",
       "waitFor",
       "loadChunkEntry",
+      "bunook/core",
       "loadSourceDerivedChunkEntry",
       "lazyProxy",
+      "bunook/testing",
       "createSyntheticRuntime"
     ]) {
       expect(siteDocs).toContain(text);
       expect(readme).toContain(text);
+    }
+  });
+
+  it("explains stable interface over unstable runtime internals", () => {
+    expect(siteDocs).toContain("bunook is the stable interface.");
+    expect(readme).toContain("bunook's public api is intended to be the stable part.");
+    expect(siteDocs).toContain("webpack and the target application can still change outside bunook's control.");
+    expect(readme).toContain("outside bunook's control");
+    expect(siteDocs).toContain("bunook reduces that risk");
+    expect(readme).toContain("bunook exists to reduce that instability");
+  });
+
+  it("compares scope with moduleRaid", () => {
+    expect(siteDocs).toContain("## compared to moduleRaid");
+    expect(readme).toContain("## compared to moduleRaid");
+    expect(siteDocs).toContain("| capability | moduleRaid | bunook |");
+    expect(readme).toContain("| capability | moduleRaid | bunook |");
+  });
+
+  it("does not document deprecated root names", () => {
+    for (const text of [
+      "filters.byWrappedComponentSource",
+      "filters.byStoreName",
+      "lazyComponent",
+      "includeMetadata"
+    ]) {
+      expect(siteDocs).not.toContain(text);
+      expect(readme).not.toContain(text);
     }
   });
 

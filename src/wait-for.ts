@@ -1,5 +1,5 @@
 import type { RuntimeHandle } from "./runtime-registry.js";
-import { filters } from "./filters.js";
+import { Filters } from "./filters.js";
 import { observeRuntimeFactories } from "./observation.js";
 import type { FilterFn } from "./filters.js";
 
@@ -31,6 +31,14 @@ export type WaitForOptions = {
 };
 
 export function waitFor(
+  runtime: RuntimeHandle,
+  input: WaitForInput,
+  options: WaitForOptions = {}
+): Promise<unknown> {
+  return waitForWithMeta(runtime, input, options).then(match => match.value);
+}
+
+export function waitForWithMeta(
   runtime: RuntimeHandle,
   input: WaitForInput,
   options: WaitForOptions = {}
@@ -118,11 +126,11 @@ export function waitFor(
 
 function normalizeInput(input: WaitForInput): FilterFn {
   if (typeof input === "string") {
-    return filters.byProps(input);
+    return Filters.props(input);
   }
 
   if (Array.isArray(input)) {
-    return filters.byProps(...input);
+    return Filters.props(...input);
   }
 
   return input;

@@ -4,7 +4,7 @@ export type SearchPredicate = (candidate: any) => boolean;
 
 export type SearchDiagnostic = {
   event: "search miss";
-  method: "find" | "findBulk";
+  method: "find" | "findBulk" | "findWithMeta";
   runtimeId: string;
   severity: "warn";
   missingIndexes?: number[];
@@ -27,17 +27,36 @@ export function find(
   runtime: RuntimeHandle,
   predicate: SearchPredicate,
   options: SearchOptions = {}
-): unknown | SearchMatch | null {
+): unknown | null {
+  return findWithMeta(runtime, predicate, options)?.value ?? null;
+}
+
+export function findWithMeta(
+  runtime: RuntimeHandle,
+  predicate: SearchPredicate,
+  options: SearchOptions = {}
+): SearchMatch | null {
   for (const candidate of iterateCandidates(runtime, options)) {
     if (predicate(candidate.value)) {
-      return options.includeMetadata
-        ? { moduleId: candidate.moduleId, value: candidate.value }
-        : candidate.value;
+      return { moduleId: candidate.moduleId, value: candidate.value };
     }
   }
 
   reportFindMiss(runtime, options);
   return null;
+}
+
+export function findOrThrow<T = unknown>(
+  runtime: RuntimeHandle,
+  predicate: SearchPredicate,
+  options: SearchOptions = {}
+): T {
+  const result = find(runtime, predicate, options);
+  if (result == null) {
+    throw new Error("bunook: no module matched the provided filter");
+  }
+
+  return result as T;
 }
 
 export function findAll(

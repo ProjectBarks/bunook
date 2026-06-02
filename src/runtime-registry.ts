@@ -27,11 +27,13 @@ export type RuntimeRegistry = {
   getAll: () => RuntimeHandle[];
   getActive: () => RuntimeHandle | undefined;
   select: (selector: RuntimeSelector) => RuntimeHandle | undefined;
+  subscribe: (listener: (handle: RuntimeHandle) => void) => () => void;
   disposeRuntime: (id: string) => RuntimeHandle | undefined;
 };
 
 export function createRuntimeRegistry(): RuntimeRegistry {
   const handles: RuntimeHandle[] = [];
+  const listeners = new Set<(handle: RuntimeHandle) => void>();
   let nextId = 0;
   let active: RuntimeHandle | undefined;
 
@@ -50,6 +52,9 @@ export function createRuntimeRegistry(): RuntimeRegistry {
       nextId += 1;
       handles.push(handle);
       active = handle;
+      for (const listener of listeners) {
+        listener(handle);
+      }
       return handle;
     },
 
@@ -71,6 +76,13 @@ export function createRuntimeRegistry(): RuntimeRegistry {
       }
 
       return undefined;
+    },
+
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
     },
 
     disposeRuntime(id) {

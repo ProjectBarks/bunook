@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 
 import { createRuntimeRegistry } from "../../src/runtime-registry.js";
-import { find, findAll, findBulk } from "../../src/search.js";
+import { find, findAll, findBulk, findWithMeta } from "../../src/search.js";
 import type { SearchDiagnostic } from "../../src/search.js";
 import { createSyntheticRuntime } from "../../src/test-runtime.js";
 
@@ -50,13 +50,11 @@ describe("loaded cache search contract", () => {
     ).toBeNull();
   });
 
-  test("find returns match and module ID in metadata mode", () => {
+  test("findWithMeta returns match and module ID", () => {
     const { handle } = createSearchFixture();
 
     expect(
-      find(handle, candidate => candidate?.kind === "loaded", {
-        includeMetadata: true
-      })
+      findWithMeta(handle, candidate => candidate?.kind === "loaded")
     ).toEqual({
       moduleId: "loaded",
       value: { kind: "loaded" }

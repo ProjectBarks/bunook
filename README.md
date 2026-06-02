@@ -1,37 +1,37 @@
 > [!WARNING]
-> this project works with bundler internals, which can change at any time.
+> bunook gives you a stable, tested interface for working with bundler internals.
 >
-> bunook can break when the target app changes its bundler, runtime shape, chunk ids, minifier output, or lazy loading strategy. use feature checks, timeouts, abort signals, and cleanup handles.
+> webpack and the target application can still change outside bunook's control. bunook reduces that risk by centralizing capture, search, waiting, chunk loading, diagnostics, cleanup, and tests behind one API.
 
 # bunook
 
 bunook is a toolkit to **hack runtime bundles**
 
-by default, you cannot access generated bundle internals. bunook hooks the runtime, tracks module factories, and lets you search exports without relying on source code.
-
-- works outside app code - no source modification needed
-- observes webpack-like runtimes and generated module factories
-- no stable module ids required
+by default, you cannot access generated bundle internals. bunook captures webpack-like runtimes, tracks module factories, waits for lazy modules, and gives you a typed interface for searching exports by shape instead of generated ids.
 
 ```typescript
-import { filters, find, installCapture } from "bunook";
+import { createBunook, Filters } from "bunook";
 
-const capture = installCapture();
-const runtime = capture.registry.getActive();
+const bunook = createBunook();
 
-if (runtime) {
-  const store = find(runtime, filters.byProps("getState", "subscribe"));
-  console.log(store);
-}
+await bunook.waitForRuntime();
+
+const store = bunook.findOrThrow(
+  Filters.props("getState", "subscribe")
+);
+
+bunook.dispose();
 ```
 
 docs: https://brandonbarker.me/bunook/
 
-## warning
+## stability
 
-this is not a stable platform api.
+bunook's public api is intended to be the stable part.
 
-bundlers can change runtime internals at any time. bunook gives you sharp tools for observing generated bundles, but you should still guard every hook with feature checks and dispose anything you attach.
+the moving part is the generated bundle you are inspecting. webpack, another bundler, or the target app can change runtime shape, chunk ids, minifier output, module cache behavior, and lazy loading strategy outside bunook's control.
+
+bunook exists to reduce that instability. instead of every project hand-building fragile runtime hooks, bunook gives you consistent names, return shapes, cleanup, diagnostics, timeout behavior, and synthetic tests.
 
 ## install
 
@@ -41,39 +41,76 @@ npm install bunook
 
 ## how it works & motivation
 
-bundlers create a runtime function that knows about module factories, module cache entries, async chunks, public paths, and small helper methods. application code usually never exposes that runtime. if you need to inspect a generated module graph from the outside, you have to capture the runtime first.
+bundlers create a runtime function that knows about module factories, loaded module cache entries, async chunks, public paths, and helper methods. application code usually never exposes that runtime. if you need to inspect a generated module graph from the outside, you have to capture or provide the runtime first.
 
-bunook gives you a typed layer over that runtime:
+bunook gives you a stable typed layer over unstable generated internals:
 
+- `createBunook` creates a session with capture, runtime selection, search, wait, loading, and disposal
 - `installCapture` observes runtime registration and stores accepted runtimes in a registry
-- `filters` describe the export shape or source pattern you want
-- `find`, `findAll`, and `findBulk` search loaded module exports
-- `waitFor` subscribes to future modules when a lazy chunk has not loaded yet
-- `loadChunks`, `loadChunkEntry`, and `loadSourceDerivedChunkEntry` ask the runtime to load code
-- `lazyProxy` and `lazyComponent` defer lookups until the first real access
+- `Filters` describes the export shape or source pattern you want
+- `find`, `findAll`, `findBulk`, `findOrThrow`, and `findWithMeta` search loaded module exports
+- `waitFor` and `waitForWithMeta` subscribe to future modules when a lazy chunk has not loaded yet
+- `loadChunks` and `loadChunkEntry` ask the runtime to load code
+- `lazyProxy` and `lazyFunction` defer lookups until the first real access
+- `bunook/core` exposes lower-level runtime and factory tools
+- `bunook/testing` exposes deterministic synthetic runtimes for contract tests
 
 the important idea is that you search by behavior and shape, not by generated module id.
 
+## compared to moduleRaid
+
+moduleRaid is useful when you want a tiny scanner for modules that are already loaded. bunook has a wider scope: it captures runtimes, observes factories, waits for lazy modules, loads chunks, and gives you typed fixtures so your filters can be tested before you run them in a real app.
+
+| capability | moduleRaid | bunook |
+| --- | --- | --- |
+| find loaded exports | yes | yes |
+| inspect factories before execution | limited/manual | yes |
+| wait for lazy modules | manual | yes |
+| load chunks by id | manual | yes |
+| typed api | limited | yes |
+| synthetic webpack fixtures | no | yes |
+
 ## how to use
 
-### capture a runtime
+### create a session
+
+`createBunook` is the normal entry point. it owns capture and gives you helper methods bound to the active runtime.
 
 ```typescript
-import { installCapture } from "bunook";
+import { createBunook, Filters } from "bunook";
 
-const diagnostics: unknown[] = [];
+const bunook = createBunook();
+
+await bunook.waitForRuntime({ timeoutMs: 5000 });
+
+const auth = bunook.findOrThrow(
+  Filters.props("getToken", "isAuthenticated")
+);
+
+const userStore = await bunook.waitFor(
+  Filters.props("getCurrentUser", "getUser"),
+  { timeoutMs: 5000 }
+);
+
+bunook.dispose();
+```
+
+### capture manually
+
+use `installCapture` directly when you want to manage runtime registries yourself.
+
+```typescript
+import { Filters, find, installCapture } from "bunook";
 
 const capture = installCapture({
-  diagnostics,
-  metadata: {
-    target: "main-app",
-  },
+  metadata: { target: "main-app" }
 });
 
 const runtime = capture.registry.getActive();
 
-if (!runtime) {
-  console.warn("runtime has not registered yet", diagnostics);
+if (runtime) {
+  const dispatcher = find(runtime, Filters.props("dispatch", "subscribe"));
+  console.log(dispatcher);
 }
 
 capture.dispose();
@@ -81,12 +118,14 @@ capture.dispose();
 
 ### capture from a chunk array
 
+some runtimes expose a global chunk array. use `captureFromChunkArray` when you have access to that array and want to trigger a runtime callback.
+
 ```typescript
 import { installCapture } from "bunook";
 
 const capture = installCapture({
   methods: ["chunk-array"],
-  chunkGlobal: window.webpackChunkApp,
+  chunkGlobal: window.webpackChunkApp
 });
 
 capture.captureFromChunkArray();
@@ -102,164 +141,203 @@ capture.captureFromChunkArray(() => webpackRequire);
 
 ### search loaded exports
 
-```typescript
-import { filters, find, findAll, findBulk } from "bunook";
+`find` returns the first matching value. `findWithMeta` returns where it came from.
 
-const dispatcher = find(runtime, filters.byProps("dispatch", "subscribe"));
-const cssModules = findAll(runtime, filters.byCssClasses("container", "button"));
+```typescript
+import { Filters, find, findAll, findBulk, findWithMeta } from "bunook";
+
+const dispatcher = find(runtime, Filters.props("dispatch", "subscribe"));
+
+const match = findWithMeta(runtime, Filters.props("open", "close"));
+console.log(match?.moduleId, match?.value);
+
+const cssModules = findAll(runtime, Filters.css("container", "button"));
 
 const [router, store, modal] = findBulk(runtime, [
-  filters.byProps("push", "replace"),
-  filters.byProps("getState", "subscribe"),
-  filters.bySource("openModal"),
+  Filters.props("push", "replace"),
+  Filters.props("getState", "subscribe"),
+  Filters.source("openModal")
 ]);
+```
+
+### map css modules
+
+```typescript
+import { Filters, find, mapCssClasses } from "bunook";
+
+const module = find(runtime, Filters.css("container", "button"));
+
+if (module && typeof module === "object") {
+  const classes = mapCssClasses(module as Record<string, unknown>, ["container", "button"]);
+  console.log(classes.container, classes.button);
+}
 ```
 
 ### wait for lazy exports
 
-```typescript
-import { filters, waitFor } from "bunook";
+`waitFor` resolves to the matching value. `waitForWithMeta` resolves to the module id and value.
 
-const match = await waitFor(runtime, filters.byProps("render", "displayName"), {
-  timeoutMs: 5000,
+```typescript
+import { Filters, waitFor, waitForWithMeta } from "bunook";
+
+const component = await waitFor(
+  runtime,
+  Filters.reactComponentSource("SettingsPanel"),
+  { timeoutMs: 5000 }
+);
+
+const match = await waitForWithMeta(runtime, Filters.props("openModal"));
+console.log(match.moduleId, match.value);
+```
+
+use an abort signal when the wait belongs to a UI lifecycle.
+
+```typescript
+const controller = new AbortController();
+
+const pending = waitFor(runtime, Filters.source("SettingsPanel"), {
+  signal: controller.signal
 });
 
-console.log(match.moduleId, match.value);
+controller.abort();
+await pending.catch(() => null);
 ```
 
 ### load chunks
 
 ```typescript
-import { loadChunkEntry, loadChunks, loadSourceDerivedChunkEntry } from "bunook";
+import { loadChunkEntry, loadChunks } from "bunook";
 
-await loadChunks(runtime, ["settings"]);
+await loadChunks(runtime, ["settings", "profile"], {
+  timeoutMs: 8000
+});
 
-const direct = await loadChunkEntry(runtime, ["settings"], "settings-entry");
+const result = await loadChunkEntry(runtime, ["settings"], "settings-entry");
+console.log(result.entryModuleId, result.exports);
+```
+
+### core factory tools
+
+`bunook/core` contains the lower-level runtime and factory APIs.
+
+```typescript
+import { Filters } from "bunook";
+import { loadSourceDerivedChunkEntry, searchFactories } from "bunook/core";
+
+const factories = searchFactories(runtime, ["SettingsPanel"]);
 
 const derived = await loadSourceDerivedChunkEntry(runtime, {
   sourceMatcher: "SettingsPanel",
   chunkPattern: /chunk:\s*["']([^"']+)["']/,
-  entryPattern: /entry:\s*["']([^"']+)["']/,
+  entryPattern: /entry:\s*["']([^"']+)["']/
 });
+
+const componentFactories = searchFactories(runtime, [
+  Filters.reactComponentSource("useLayoutEffect")
+]);
+
+console.log(factories, derived.exports, componentFactories);
 ```
 
 ### lazy values
 
 ```typescript
-import { filters, find, lazyComponent, lazyProxy } from "bunook";
+import { Filters, find, lazyFunction, lazyProxy } from "bunook";
 
 const api = lazyProxy(() => {
-  const value = find(runtime, filters.byProps("request"));
+  const value = find(runtime, Filters.props("request"));
   if (!value) throw new Error("api not loaded");
   return value as { request(path: string): Promise<unknown> };
 });
 
-const Panel = lazyComponent(() => {
-  const value = find(runtime, filters.byWrappedComponentSource("Panel"));
-  if (typeof value !== "function") throw new Error("panel not loaded");
-  return value;
+const openPanel = lazyFunction(() => {
+  const value = find(runtime, Filters.props("openPanel"));
+  if (typeof value !== "function") throw new Error("panel opener not loaded");
+  return value as (id: string) => void;
 });
 ```
 
 ### build a test runtime
 
+`bunook/testing` gives you deterministic fixtures for the unstable thing you are accessing.
+
 ```typescript
-import { createRuntimeRegistry, createSyntheticRuntime, filters, find } from "bunook";
+import { Filters, findOrThrow } from "bunook";
+import { createRuntimeRegistry } from "bunook/core";
+import { createSyntheticRuntime } from "bunook/testing";
 
 const synthetic = createSyntheticRuntime({
   modules: {
-    store(module) {
-      module.exports = {
-        getState() {
-          return { ready: true };
-        },
-        subscribe() {
-          return () => {};
-        },
-      };
-    },
-  },
+    store: {
+      exports: {
+        default: {
+          getState() {
+            return { ready: true };
+          },
+          subscribe() {
+            return () => {};
+          }
+        }
+      }
+    }
+  }
 });
 
 synthetic.require("store");
 
 const registry = createRuntimeRegistry();
 const runtime = registry.registerRuntime(synthetic.require);
-const store = find(runtime, filters.byProps("getState", "subscribe"));
+const store = findOrThrow(runtime, Filters.props("getState", "subscribe"));
 
 console.log(store);
 ```
 
 ## api reference
 
+### createBunook
+
+creates a session. use this first unless you need lower-level control.
+
 ### installCapture
 
 installs a capture controller and returns `{ registry, captureFromChunkArray, dispose }`.
 
-### createRuntimeRegistry
+### Filters
 
-creates a registry for runtime handles. use it when you already have a runtime and do not need global capture.
-
-### observeRuntimeFactories
-
-wraps factory execution so you can observe module candidates as they appear.
+returns predicates that work with search and wait APIs.
 
 ```typescript
-import { observeRuntimeFactories } from "bunook";
-
-const observation = observeRuntimeFactories(runtime, {
-  onModule(event) {
-    console.log(event.moduleId, event.candidates);
-  },
-});
-
-observation.dispose();
+Filters.props("dispatch", "subscribe");
+Filters.source("createElement", /displayName:\s*"Panel"/);
+Filters.reactComponentSource("SettingsPanel");
+Filters.css("container", "selected");
+Filters.storeName("UserStore");
+Filters.storeClassName("UserStore");
+Filters.and(Filters.props("open"), Filters.source("modal"));
+Filters.or(Filters.props("open"), Filters.props("show"));
+Filters.not(Filters.source("deprecated"));
 ```
 
-### filters
-
-returns predicates that work with `find`, `findAll`, `findBulk`, and `waitFor`.
-
-```typescript
-import { filters } from "bunook";
-
-filters.byProps("dispatch", "subscribe");
-filters.bySource("createElement", /displayName:\s*"Panel"/);
-filters.byWrappedComponentSource("SettingsPanel");
-filters.byCssClasses("container", "selected");
-filters.byStoreName("UserStore");
-```
-
-### find / findAll / findBulk
+### find / findAll / findBulk / findOrThrow / findWithMeta
 
 search loaded exports.
 
-### searchFactories / findFactoryId / findFactory
+### waitFor / waitForWithMeta
 
-search module factory source before the module has executed.
+wait for loaded or future exports.
 
-```typescript
-import { findFactory, findFactoryId, searchFactories } from "bunook";
+### loadChunks / loadChunkEntry
 
-const matches = searchFactories(runtime, ["SettingsPanel"]);
-const moduleId = findFactoryId(runtime, /openSettings/);
-const factory = findFactory(runtime, "profile-route");
+load runtime chunks and optionally execute the entry module.
 
-console.log(matches, moduleId, factory);
-```
+### lazyProxy / lazyFunction
 
-### waitFor
+defer lookup until first access.
 
-waits for a loaded or future export.
+### bunook/core
 
-### loadChunks / loadChunkEntry / loadSourceDerivedChunkEntry
+exports `createRuntimeRegistry`, `evaluateRuntimeCandidate`, `observeRuntimeFactories`, `searchFactories`, `findFactoryId`, `findFactory`, and `loadSourceDerivedChunkEntry`.
 
-loads runtime chunks and optionally executes the entry module.
+### bunook/testing
 
-### lazyProxy / lazyComponent
-
-defers lookup until first access.
-
-### createSyntheticRuntime
-
-creates a small webpack-like runtime for examples and tests.
+exports `createSyntheticRuntime` for deterministic contract tests.

@@ -78,7 +78,28 @@ export const filters = {
     };
   },
   byStoreName: (name: string): FilterFn => {
-    return candidate => candidate?.constructor?.displayName === name;
+    return candidate => candidate?.constructor?.displayName === name || candidate?.constructor?.name === name;
+  }
+};
+
+export const Filters = {
+  ...filters,
+  props: filters.byProps,
+  source: filters.bySource,
+  reactComponentSource: filters.byWrappedComponentSource,
+  css: filters.byCssClasses,
+  storeName: filters.byStoreName,
+  storeClassName: (name: string): FilterFn => {
+    return candidate => candidate?.constructor?.name === name;
+  },
+  and: (...predicates: FilterFn[]): FilterFn => {
+    return candidate => predicates.every(predicate => predicate(candidate));
+  },
+  or: (...predicates: FilterFn[]): FilterFn => {
+    return candidate => predicates.some(predicate => predicate(candidate));
+  },
+  not: (predicate: FilterFn): FilterFn => {
+    return candidate => !predicate(candidate);
   }
 };
 
